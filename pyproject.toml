@@ -10,7 +10,7 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
 authors = [
-    { name = "Garcia Jose Antonio"}
+    { name = "OpenFFF Contributors", email = "author@example.com" }
 ]
 keywords = ["additive-manufacturing", "fdm", "dfam", "graphrag", "physics-informed-ml", "shap", "llm-benchmark"]
 
@@ -20,6 +20,8 @@ dependencies = [
     "scipy>=1.12",
     "pydantic>=2.7",
     "pydantic-settings>=2.2",
+    "httpx>=0.27",
+    "openpyxl>=3.1",
     "trimesh>=4.3",
     "networkx>=3.3",
     "scikit-learn>=1.5",
