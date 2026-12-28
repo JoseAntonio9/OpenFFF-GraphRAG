@@ -83,7 +83,12 @@ def test_ablation_lomo_and_shap_pipeline(tmp_path: Path):
     assert set(lomo.keys()) == {"PLA", "PETG", "ABS"}
 
     bundle_path = tmp_path / "model.joblib"
-    bundle = fit_and_save_surrogate(df, target="uts_mpa", model_kind="xgboost", out_path=bundle_path)
+    bundle = fit_and_save_surrogate(
+        df,
+        target="uts_mpa",
+        model_kind="xgboost",
+        out_path=bundle_path,
+    )
     assert bundle_path.exists()
 
     explanation = predict_with_shap(
