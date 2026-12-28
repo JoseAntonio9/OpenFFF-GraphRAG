@@ -16,7 +16,7 @@
 ## Quickstart
 
 ```bash
-git clone https://github.com/[JoseAntonio9]/OpenFFF-GraphRAG.git
+git clone https://github.com/JoseAntonio9/OpenFFF-GraphRAG.git
 cd OpenFFF-GraphRAG
 uv venv --python 3.11 && source .venv/bin/activate
 uv pip install -e ".[dev]"
