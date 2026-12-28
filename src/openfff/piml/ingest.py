@@ -12,12 +12,18 @@ from pydantic import ValidationError
 from openfff.piml.schema import SpecimenObservation, export_json_schema
 
 
-def _find_col(columns: list[str], candidates: tuple[str, ...]) -> str | None:
+def _find_col(
+    columns: list[str],
+    candidates: tuple[str, ...],
+    exclude: tuple[str, ...] = (),
+) -> str | None:
     lowered = {c.strip().lower(): c for c in columns}
     for cand in candidates:
         if cand in lowered:
             return lowered[cand]
     for col_low, orig in lowered.items():
+        if any(ex in col_low for ex in exclude):
+            continue
         if any(cand in col_low for cand in candidates):
             return orig
     return None
@@ -32,6 +38,15 @@ def _to_float(val: Any) -> float | None:
         return None
 
 
+def _parse_chamber(raw_val: Any) -> str:
+    raw = str(raw_val).strip().lower()
+    if "clos" in raw:
+        return "closed"
+    if "open" in raw:
+        return "open"
+    return "unknown"
+
+
 def normalize_aktepe_dataframe(df: pd.DataFrame) -> tuple[list[SpecimenObservation], int]:
     """Map Aktepe & Ergun (2026) raw columns to validated SpecimenObservation records."""
     cols = list(df.columns)
@@ -41,8 +56,8 @@ def normalize_aktepe_dataframe(df: pd.DataFrame) -> tuple[list[SpecimenObservati
     c_infill_d = _find_col(cols, ("infill density", "density"))
     c_infill_p = _find_col(cols, ("infill pattern", "pattern"))
     c_speed = _find_col(cols, ("printing speed", "print speed", "speed"))
-    c_width = _find_col(cols, ("width",))
-    c_thick = _find_col(cols, ("thickness",))
+    c_width = _find_col(cols, ("specimen width", "width"), exclude=("extrusion", "line"))
+    c_thick = _find_col(cols, ("specimen thickness", "thickness"), exclude=("layer",))
     c_rough = _find_col(cols, ("roughness",))
     c_hard = _find_col(cols, ("hardness",))
     c_load = _find_col(cols, ("peak load", "load"))
@@ -53,9 +68,8 @@ def normalize_aktepe_dataframe(df: pd.DataFrame) -> tuple[list[SpecimenObservati
     valid: list[SpecimenObservation] = []
     dropped = 0
     for idx, row in df.iterrows():
-        raw_chamber = str(row[c_chamber]).strip().lower() if c_chamber else "unknown"
-        chamber = "closed" if "clos" in raw_chamber else ("open" if "open" in raw_chamber else "unknown")
-
+        chamber = _parse_chamber(row[c_chamber]) if c_chamber else "unknown"
+        pattern = str(row[c_infill_p]).strip().lower() if c_infill_p else "unknown"
         payload = {
             "record_id": f"aktepe_{idx}",
             "source_dataset": "aktepe_2026",
@@ -64,7 +78,7 @@ def normalize_aktepe_dataframe(df: pd.DataFrame) -> tuple[list[SpecimenObservati
             "layer_height_mm": _to_float(row[c_layer]) if c_layer else None,
             "print_speed_mms": _to_float(row[c_speed]) if c_speed else None,
             "infill_density_pct": _to_float(row[c_infill_d]) if c_infill_d else None,
-            "infill_pattern": str(row[c_infill_p]).strip().lower() if c_infill_p else "unknown",
+            "infill_pattern": pattern,
             "specimen_width_mm": _to_float(row[c_width]) if c_width else None,
             "specimen_thickness_mm": _to_float(row[c_thick]) if c_thick else None,
             "surface_roughness_um": _to_float(row[c_rough]) if c_rough else None,
@@ -156,7 +170,7 @@ def run_ingestion(raw_dir: Path, out_csv: Path, schema_path: Path) -> dict[str, 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Harmonize raw FFF datasets into unified schema.")
+    parser = argparse.ArgumentParser(description="Harmonize FFF datasets into unified schema.")
     parser.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
     parser.add_argument("--out-csv", type=Path, default=Path("data/processed/fff_unified.csv"))
     parser.add_argument(
