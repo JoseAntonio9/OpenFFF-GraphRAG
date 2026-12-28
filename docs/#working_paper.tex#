@@ -1,0 +1,364 @@
+\documentclass[11pt,a4paper]{article}
+
+% --- Codificación e Idioma ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noquoting]{babel}
+
+% --- Márgenes y Tipografía ---
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{setspace}
+\onehalfspacing
+
+% --- Matemáticas, Tablas y Código ---
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\definecolor{amber}{RGB}{255,191,0}
+\usepackage{listings}
+\usepackage{enumitem}
+
+% --- Diagramas TikZ ---
+\usepackage{tikz}
+\usetikzlibrary{babel,arrows.meta,positioning,shapes.geometric}
+
+% --- Hipervínculos ---
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=teal!60!black,urlcolor=blue!70!black]{hyperref}
+
+% --- Configuración de bloques de código / esquema ---
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{gray!40},
+    backgroundcolor=\color{gray!5},
+    numbers=none,
+    showstringspaces=false
+}
+
+% --- Metadatos ---
+\title{\textbf{OpenFFF-GraphRAG: Arquitectura Abierta Basada en Grafos de Conocimiento, Aprendizaje Automático Guiado por Física y LLMs para Diseño y Optimización en Manufactura Aditiva FFF}}
+
+\author{
+    García José Antonio, Ambrosio Luis Daniel\\
+    \quad Repositorio: \url{https://github.com/JoseAntonio9/OpenFFF-GraphRAG}
+}
+
+\date{\small Working Paper -- Versión 0.1 (Pre-experimental) \quad|\quad Licencia del Código: MIT}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+La manufactura aditiva por fabricación con filamento fundido (FFF/FDM) ofrece amplia libertad geométrica, pero su adopción rigurosa se ve limitada por restricciones de diseño para manufactura aditiva (DfAM) como la anisotropía mecánica, los voladizos críticos y la discretización del ancho de cordón. Si bien el aprendizaje automático (ML) permite modelar relaciones proceso-estructura-propiedad, los enfoques puramente basados en datos sufren por el tamaño reducido de los conjuntos experimentales y su baja interpretabilidad. Paralelamente, los modelos de lenguaje de gran tamaño (LLMs) muestran potencial como asistentes en FFF, pero presentan alucinaciones físicas y carecen de estándares abiertos de evaluación. Este documento presenta la especificación técnica y el protocolo experimental de \textbf{OpenFFF-GraphRAG}, una plataforma de código abierto (Licencia MIT) validable íntegramente mediante simulación geométrica y conjuntos de datos públicos. El sistema integra cuatro pilares: (1) un extractor geométrico determinista sobre mallas STL para cuantificar voladizos y orientaciones; (2) un grafo de conocimiento DfAM ($\mathcal{G}$) que formaliza reglas de diseño, materiales y modos de fallo; (3) un modelo predictivo guiado por física (PIML) con explicabilidad mediante valores de Shapley (SHAP); y (4) un agente orquestador LLM con \textit{tool calling} acoplado a un protocolo de evaluación abierta (\texttt{FFF-Bench}). Se detallan la formulación matemática, el esquema ontológico y la metodología de ablación para futuras implementaciones y contribuciones comunitarias.
+\end{abstract}
+
+\noindent\textbf{Palabras clave:} Manufactura Aditiva, FFF/FDM, Diseño para Manufactura Aditiva (DfAM), GraphRAG, Physics-Informed Machine Learning, SHAP, Benchmark de LLMs.
+
+\section{Introducción y Motivación}
+
+La manufactura aditiva (AM), particularmente mediante extrusión de material polimérico (\textit{Fused Filament Fabrication}, FFF, o \textit{Fused Deposition Modeling}, FDM), ha transitado desde el prototipado rápido hacia la fabricación de componentes funcionales \cite{wang2020,chen2024}. No obstante, aprovechar la libertad geométrica de esta tecnología exige respetar restricciones físicas inherentes al proceso capa por capa. Entre ellas destacan la necesidad de estructuras de soporte en zonas en voladizo (\textit{overhangs}), la fuerte anisotropía inducida por la orientación de construcción y el ángulo de deposición (\textit{raster angle}), la distorsión térmica residual y la restricción discreta impuesta por el diámetro de la boquilla de extrusión \cite{liu2018}.
+
+Tradicionalmente, la selección de parámetros de proceso y la verificación de manufacturabilidad han dependido de la experiencia empírica del operador o de pruebas de ensayo y error costosas en tiempo y material \cite{wang2020}. Para mitigar esto, la literatura reciente ha convergido hacia la integración de técnicas de aprendizaje automático (ML) en todo el flujo de trabajo de AM \cite{wang2020,chen2024}. Sin embargo, el despliegue de soluciones abiertas y reproducibles enfrenta tres obstáculos estructurales persistentes:
+
+\begin{enumerate}[leftmargin=*,itemsep=4pt]
+    \item \textbf{Escasez de datos experimentales y baja generalización:} Generar ensayos mecánicos destructivos es costoso. Los modelos convencionales de caja negra (p. ej., perceptrones multicapa estándar o ensambles sin restricciones) tienden al sobreajuste en regímenes de datos pequeños y pierden validez ante cambios de material o máquina \cite{wang2020,chen2024}.
+    \item \textbf{Falta de explicabilidad física y trazabilidad:} Para aplicaciones ingenieriles, predecir un valor numérico de resistencia a la tracción o rugosidad resulta insuficiente si el sistema no puede justificar qué variable física o regla geométrica determina el resultado \cite{chen2024}.
+    \item \textbf{Alucinaciones en Modelos de Lenguaje (LLMs) y ausencia de \textit{benchmarks}:} Aunque el uso de LLMs conversacionales para optimizar tiempos de impresión y diagnosticar fallos en FFF ha mostrado resultados prometedores, su uso directo carece de anclaje en leyes físicas y restricciones DfAM, además de no existir un marco de evaluación abierta estandarizado que compare arquitecturas generativas sobre datos experimentales reales \cite{chen2024,badini2023}.
+\end{enumerate}
+
+Con el propósito de abordar estas brechas sin requerir acceso inmediato a instrumentación física ni hardware propietario, se propone \textbf{OpenFFF-GraphRAG}. Este documento constituye la especificación arquitectónica, matemática y experimental de referencia alojada en el repositorio del proyecto bajo licencia MIT. Su objetivo es establecer un Producto Mínimo Viable (MVP) modular que combine análisis geométrico determinista, grafos de conocimiento DfAM, ML guiado por física (PIML) y evaluación comparativa reproducible mediante \texttt{FFF-Bench}.
+
+\section{Marco Referencial y Brechas Tecnológicas}
+
+El diseño de \texttt{OpenFFF-GraphRAG} se fundamenta en la síntesis evolutiva de tres revisiones clave del estado del arte y sus trabajos derivados:
+
+\begin{itemize}[leftmargin=*,itemsep=4pt]
+    \item \textbf{Restricciones de Diseño y Topología (Liu et al., 2018 \cite{liu2018}):} Establece los principios físicos que condicionan la geometría imprimible. Destaca que las estructuras de soporte pueden representar entre el 40\% y el 70\% del costo del producto en AM, que la anisotropía de resistencia y rigidez en extrusión depende críticamente de la orientación y continuidad de la trayectoria (\textit{raster}), y que las herramientas digitales suelen ignorar que los espesores en FDM deben aproximarse a múltiplos enteros del ancho de cordón extruido.
+    \item \textbf{Ciclo de Vida de ML en AM (Wang et al., 2020 \cite{wang2020}):} Sistematiza el uso de redes neuronales (MLP), máquinas de soporte vectorial (SVM) y procesos gaussianos (GP) para mapear parámetros de FDM (altura de capa, \textit{air gap}, ángulo de \textit{raster}, ancho de cordón, velocidad y temperatura) hacia propiedades macroscópicas (tracción, compresión, desgaste y longitud máxima de puente sin soportes). Identifica la disponibilidad limitada de conjuntos de datos etiquetados y la necesidad de transferir conocimiento entre dominios como retos centrales.
+    \item \textbf{Paradigmas Emergentes en AM Inteligente (Chen et al., 2024 \cite{chen2024}):} Introduce técnicas contemporáneas diseñadas para superar la caja negra y la escasez de datos. En particular: (i) la formalización de reglas DfAM mediante \textit{Knowledge Graphs} \cite{ko2021,haruna2024}; (ii) el aprendizaje automático guiado por física (\textit{Physics-Informed ML}, PIML) mediante aumentación dimensional de descriptores físicos \cite{wang2022piml}; (iii) el uso de valores de Shapley (\textit{SHapley Additive exPlanations}, SHAP) para interpretar la contribución local y global de parámetros sobre la calidad final \cite{ackermann2023}; y (iv) la integración de LLMs junto con el llamado explícito a construir \textit{benchmarks} abiertos para tareas de AM \cite{badini2023}.
+\end{itemize}
+
+La Tabla~\ref{tab:gap_mapping} resume el mapeo directo entre las brechas identificadas en la literatura y los componentes arquitectónicos implementados en este proyecto.
+
+\begin{table}[htbp]
+\centering
+\caption{Mapeo entre brechas identificadas en los artículos de referencia y módulos de \texttt{OpenFFF-GraphRAG}.}
+\label{tab:gap_mapping}
+\small
+\begin{tabular}{@{}p{3.3cm}p{4.8cm}p{6.5cm}@{}}
+\toprule
+\textbf{Referencia Base} & \textbf{Brecha / Reto Identificado} & \textbf{Solución en OpenFFF-GraphRAG} \\
+\midrule
+Liu et al. (2018) \cite{liu2018} & Costo de soportes por voladizos, anisotropía por orientación/\textit{raster} y discretización del ancho de cordón. & Analizador STL determinista (\texttt{trimesh}) para evaluación multi-orientación de voladizos y verificación de múltiplos de diámetro de boquilla $d_n$. \\
+\addlinespace
+Wang et al. (2020) \cite{wang2020} & Conjuntos de datos experimentales pequeños, variabilidad entre equipos y modelos ML no interpretables. & Reutilización estandarizada de \textit{datasets} públicos con esquema unificado y sustituto PIML + SHAP. \\
+\addlinespace
+Chen et al. (2024) \cite{chen2024} & Alucinación en LLMs sin base física, reglas DfAM dispersas y ausencia de un \textit{benchmark} abierto en FFF. & Orquestación \textit{GraphRAG + Tool Calling} sobre grafo DfAM y predictor PIML, evaluado mediante \texttt{FFF-Bench}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Arquitectura y Diseño del Sistema}
+
+El sistema adopta una arquitectura modular orientada a herramientas deterministas (\textit{Tool-Augmented LLM}), donde el modelo de lenguaje actúa exclusivamente como interfaz de razonamiento semántico y síntesis, delegando todo cálculo geométrico, consulta normativa y predicción numérica a módulos verificables en Python. El flujo completo de información se ilustra en la Figura~\ref{fig:arch}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm,
+    box/.style={rectangle, draw=black!75, fill=blue!4, rounded corners=3pt, minimum width=3.8cm, minimum height=1.25cm, align=center, font=\small},
+    tool/.style={rectangle, draw=teal!70!black, fill=teal!6, rounded corners=3pt, minimum width=3.9cm, minimum height=1.25cm, align=center, font=\small},
+    data/.style={rectangle, draw=gray!70!black, fill=gray!10, dashed, rounded corners=3pt, minimum width=3.9cm, minimum height=1.1cm, align=center, font=\small},
+    arr/.style={-{Stealth[length=2.3mm]}, thick, draw=black!75},
+    biarr/.style={{Stealth[length=2.3mm]}-{Stealth[length=2.3mm]}, thick, draw=teal!70!black}
+]
+
+% Columna izquierda
+\node[box] (stl) at (0, 0) {\textbf{Entrada de Usuario}\\Archivo \texttt{.stl} + Objetivo\\(ej. tracción, tiempo, material)};
+\node[box] (geom) at (0, -2.3) {\textbf{Módulo 1: Analizador STL}\\Normales, voladizos ($>45^\circ$),\\discretización de boquilla $d_n$};
+
+% Columna central
+\node[box, fill=amber!8, draw=orange!70!black] (agent) at (5.3, -1.15) {\textbf{Módulo 4: Agente LLM}\\Orquestación \textit{GraphRAG}\\y \textit{Tool Calling} tipado};
+\node[box, fill=green!5, draw=green!50!black] (out) at (5.3, -4.4) {\textbf{Salida Estructurada}\\Perfil FFF (JSON) +\\Explicación SHAP + Traza KG};
+
+% Columna derecha
+\node[tool] (kg) at (10.7, 0) {\textbf{Módulo 2: Knowledge Graph}\\Reglas DfAM, materiales y\\modos de fallo ($\mathcal{G}=(\mathcal{V},\mathcal{E})$)};
+\node[tool] (piml) at (10.7, -2.3) {\textbf{Módulo 3: Predictor PIML}\\Variables físicas $\mathbf{\Phi}_{\text{phys}}$\\+ Explicabilidad SHAP};
+\node[data] (db) at (10.7, -4.4) {\textbf{Base Empírica y Física}\\Datasets Públicos (Mendeley,\\Zenodo) + Propiedades $T_g$};
+
+% Conexiones
+\draw[arr] (stl) -- (geom);
+\draw[arr] (stl.east) -- ++(0.6,0) |- (agent.165);
+\draw[arr] (geom.east) -- ++(0.6,0) |- (agent.195);
+\draw[biarr] (agent.20) -- ++(0.6,0) |- (kg.west);
+\draw[biarr] (agent.340) -- ++(0.6,0) |- (piml.west);
+\draw[arr] (db) -- (piml);
+\draw[arr] (agent) -- (out);
+
+\end{tikzpicture}
+\caption{Arquitectura modular de \texttt{OpenFFF-GraphRAG}. El LLM no estima propiedades numéricas ni reglas físicas por memoria paramétrica; las consulta y calcula mediante herramientas deterministas.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Módulo 1: Analizador Geométrico de Mallas STL}
+
+Antes de recomendar parámetros de impresión, el sistema inspecciona la geometría de entrada representada como una malla triangular cerrada $\mathcal{M} = \{ (T_i, \mathbf{n}_i, A_i) \}_{i=1}^{N_f}$, donde $T_i$ es la $i$-ésima faceta, $\mathbf{n}_i \in \mathbb{R}^3$ su vector normal unitario saliente y $A_i$ su área superficial.
+
+Dado un vector unitario candidato de dirección de construcción $\mathbf{b} \in \mathcal{B} = \{ \pm \hat{\mathbf{e}}_x, \pm \hat{\mathbf{e}}_y, \pm \hat{\mathbf{e}}_z \}$, el ángulo local respecto a la horizontal se calcula mediante:
+\begin{equation}
+\theta_i(\mathbf{b}) = \arccos\left( \mathbf{n}_i \cdot \mathbf{b} \right)
+\end{equation}
+Una faceta se clasifica en condición de voladizo crítico si $\mathbf{n}_i \cdot \mathbf{b} < -\cos(\theta_{\text{crit}})$ (por defecto $\theta_{\text{crit}} = 45^\circ$ respecto a la vertical, excluyendo las caras en contacto directo con la plataforma de construcción $z = z_{\min}$). El área total que requiere soporte para una orientación $\mathbf{b}$ está dada por:
+\begin{equation}
+A_{\text{ovh}}(\mathbf{b}) = \sum_{i=1}^{N_f} A_i \, \mathbb{I}\left( \mathbf{n}_i \cdot \mathbf{b} < -\cos\theta_{\text{crit}} \;\land\; z_i^{\text{cent}}(\mathbf{b}) > z_{\min}(\mathbf{b}) + \epsilon \right)
+\end{equation}
+donde $\mathbb{I}(\cdot)$ es la función indicadora y $\epsilon$ es una tolerancia numérica de contacto con la cama. El analizador evalúa el conjunto discreto $\mathcal{B}$ y retorna el ranking de orientaciones que minimizan $A_{\text{ovh}}(\mathbf{b})$ sujeto a estabilidad de área basal proyectada $A_{\text{base}}(\mathbf{b})$ y altura total de impresión $H(\mathbf{b})$.
+
+Adicionalmente, siguiendo la observación de Liu et al. \cite{liu2018} sobre la naturaleza discreta de los filamentos extruidos, el módulo estima la relación entre los espesores característicos de pared $t_{\text{wall}}$ (aproximados mediante muestreo de rayos opuestos sobre la malla) y el diámetro nominal de boquilla $d_n$ (típicamente $0.4\,\text{mm}$). Se define el residuo fraccional de discretización:
+\begin{equation}
+r_{\text{bead}} = \left| \frac{t_{\text{wall}}}{d_n} - \text{round}\left(\frac{t_{\text{wall}}}{d_n}\right) \right|
+\end{equation}
+Valores elevados de $r_{\text{bead}}$ (p. ej., paredes de $2.5\,d_n$) activan una alerta en el agente sobre sobre-extrusión o sub-llenado por redondeo del laminador (\textit{slicer}).
+
+\subsection{Módulo 2: Grafo de Conocimiento DfAM ($\mathcal{G}$)}
+
+Para evitar que el sistema dependa de \textit{prompts} monolíticos no estructurados, el conocimiento de dominio se formaliza como un multigrafo dirigido con atributos $\mathcal{G} = (\mathcal{V}, \mathcal{E}, \tau_{\mathcal{V}}, \tau_{\mathcal{E}})$, implementado en \texttt{NetworkX} y serializable en formato JSON. La Tabla~\ref{tab:kg_schema} describe su ontología base, inspirada en los marcos de reglas DfAM de Ko et al. \cite{ko2021} y Haruna et al. \cite{haruna2024}.
+
+\begin{table}[htbp]
+\centering
+\caption{Esquema ontológico del Grafo de Conocimiento DfAM ($\mathcal{G}$) para FFF.}
+\label{tab:kg_schema}
+\small
+\begin{tabular}{@{}p{2.7cm}p{4.6cm}p{7.3cm}@{}}
+\toprule
+\textbf{Tipo de Nodo} & \textbf{Atributos Clave} & \textbf{Ejemplos y Relaciones Salientes ($\mathcal{E}$)} \\
+\midrule
+\texttt{Material} & $T_g$ ($^\circ$C), $T_m$, rango $T_{\text{nozzle}}$, rango $T_{\text{bed}}$, densidad, necesidad de cámara cerrada. & \texttt{PLA}, \texttt{PETG}, \texttt{ABS}, \texttt{TPU}, \texttt{PLA-CF}. Relaciones: \texttt{SUSCEPTIBLE\_A} $\rightarrow$ \texttt{Defecto}; \texttt{REQUIERE} $\rightarrow$ \texttt{RestricciónTérmica}. \\
+\addlinespace
+\texttt{Parámetro} & Nombre estándar (\textit{Open3DPP}), rango operativo, unidad física. & \texttt{layer\_height}, \texttt{infill\_density}, \texttt{infill\_pattern}, \texttt{raster\_angle}, \texttt{print\_speed}. Relación: \texttt{INFLUYE\_EN} (signo/sensibilidad) $\rightarrow$ \texttt{Propiedad}. \\
+\addlinespace
+\texttt{ReglaDfAM} & Condición booleana/umbral, severidad, fuente bibliográfica. & \texttt{Overhang\_45deg}, \texttt{Min\_Wall\_2xNozzle}, \texttt{Bridge\_Span}. Relación: \texttt{MITIGADO\_POR} $\rightarrow$ \texttt{AcciónCorrectiva}. \\
+\addlinespace
+\texttt{Defecto} & Mecanismo físico de origen, manifestación observable. & \texttt{Warping}, \texttt{Delaminación}, \texttt{Subextrusión}, \texttt{Anisotropía\_Z}. Relación: \texttt{MITIGADO\_POR} $\rightarrow$ \texttt{Parámetro}. \\
+\addlinespace
+\texttt{Propiedad} & Unidad de medida, sentido de optimización ($\max / \min$). & \texttt{UTS (MPa)}, \texttt{Elastic\_Modulus (MPa)}, \texttt{Roughness\_Ra ($\mu$m)}, \texttt{Shore\_Hardness}. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El módulo expone consultas deterministas mediante búsqueda de caminos y filtrado de subgrafos (p. ej., recuperación de todas las restricciones aplicables dado un par $(\texttt{Material}, \texttt{Alarma\_Geométrica})$), garantizando que toda recomendación generada por el LLM pueda trazarse a un nodo específico y su referencia técnica.
+
+\subsection{Módulo 3: Modelo Predictivo Guiado por Física y Explicabilidad (PIML + SHAP)}
+
+Siguiendo la metodología de aumentación dimensional con información física propuesta para manufactura aditiva \cite{wang2022piml,chen2024}, el predictor sustituto combina variables de entrada crudas $\mathbf{x}_{\text{raw}}$ con un vector de descriptores físicos derivados $\mathbf{\Phi}_{\text{phys}}(\mathbf{x}_{\text{raw}}, \mathbf{m}_{\text{prop}})$, donde $\mathbf{m}_{\text{prop}}$ contiene constantes intrínsecas del polímero extraídas del grafo $\mathcal{G}$ (como la temperatura de transición vítrea $T_g$ o temperatura de fusión/extrusión nominal $T_{\text{ref}}$).
+
+\subsubsection{Ingeniería de Características Guiada por Física ($\mathbf{\Phi}_{\text{phys}}$)}
+Sea $h$ la altura de capa (mm), $v$ la velocidad de impresión (mm/s), $w$ el ancho de línea estimado (o $d_n$), $T_n$ la temperatura de boquilla ($^\circ$C), $\rho_{\text{inf}} \in [0,1]$ la fracción de relleno y $\alpha$ el ángulo de \textit{raster} (rad). Se definen cinco familias de variables físicamente informadas:
+
+\begin{enumerate}[leftmargin=*,itemsep=4pt]
+    \item \textbf{Tasa de flujo volumétrico teórico ($Q$):} Cuantifica la demanda instantánea de plastificación en el cabezal; velocidades excesivas con capas gruesas inducen caída de presión y subextrusión:
+    \begin{equation}
+    Q = v \cdot w \cdot h \quad [\text{mm}^3/\text{s}]
+    \end{equation}
+    \item \textbf{Relación de aspecto de cordón ($R_{\text{bead}}$):} Representa el grado de compresión transversal del filamento depositado sobre la capa previa, correlacionado directamente con la rugosidad superficial $R_a$ y el área de coalescencia intercapa:
+    \begin{equation}
+    R_{\text{bead}} = \frac{w}{h}
+    \end{equation}
+    \item \textbf{Índice adimensional de energía térmica relativa ($\Pi_T$):} Modela el aporte térmico disponible por unidad de flujo volumétrico por encima de la transición vítrea del polímero, regulando la difusión molecular en la interfaz entre cordones:
+    \begin{equation}
+    \Pi_T = \frac{T_n - T_g}{T_{\text{ref}} - T_g} \cdot \left(\frac{v_{\text{ref}}}{v}\right)^{\gamma}
+    \end{equation}
+    donde $v_{\text{ref}}$ es una velocidad nominal de referencia y $\gamma \in (0, 1]$ captura el decaimiento del tiempo de residencia térmico en la zona caliente.
+    \item \textbf{Descomposición ortotrópica del ángulo de \textit{raster} ($\mathbf{u}_\alpha$):} Dado que la respuesta elástica y la resistencia última de láminas extruidas exhiben simetría periódica respecto a la dirección de carga, el ángulo discreto $\alpha$ se proyecta en componentes continuas invariantes a saltos de $180^\circ$:
+    \begin{equation}
+    \mathbf{u}_\alpha = \left[ \cos^2(\alpha), \; \sin^2(\alpha), \; \cos(2\alpha) \right]^\top
+    \end{equation}
+    \item \textbf{Densidad estructural efectiva ($\rho_{\text{eff}}$):} Pondera la fracción de relleno $\rho_{\text{inf}}$ por la relación geométrica capa-boquilla para penalizar vacíos inter-filamento cuando $h/d_n \to 1$.
+\end{enumerate}
+
+\subsubsection{Modelo Sustituto y Descomposición Explicable}
+El vector aumentado $\mathbf{z} = [\mathbf{x}_{\text{raw}}, \, \mathbf{\Phi}_{\text{phys}}]$ alimenta un regresor supervisado $f_\theta(\mathbf{z}) \to \hat{y}$ (evaluando comparativamente \textit{XGBoost}, \textit{LightGBM} y \textit{MLP} regularizado). Para eliminar la opacidad del modelo, cada predicción individual $\hat{y}_i$ se descompone mediante valores de Shapley (SHAP) \cite{ackermann2023}:
+\begin{equation}
+f_\theta(\mathbf{z}_i) = \phi_0 + \sum_{j=1}^{M} \phi_j(\mathbf{z}_i)
+\end{equation}
+donde $\phi_0$ es el valor esperado base sobre el conjunto de entrenamiento y $\phi_j(\mathbf{z}_i)$ cuantifica la contribución exacta (positiva o negativa, en MPa o $\mu$m) de la $j$-ésima característica física u operativa. Esto permite al agente explicar al usuario qué ajuste físico impulsa o degrada el desempeño mecánico.
+
+\subsection{Módulo 4: Orquestación Generativa (\textit{GraphRAG + Tool Calling})}
+
+El agente conversacional implementa un ciclo de decisión restringido en tres pasos:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Contextualización:} Recibe el reporte JSON del Analizador STL y la intención del usuario (material deseado, prioridad mecánica o superficial).
+    \item \textbf{Invocación de Herramientas:} Ejecuta llamadas tipadas (esquema \texttt{Pydantic}) a \texttt{query\_dfam\_graph()} para fijar el espacio factible de parámetros y verificar restricciones térmicas/geométricas, y a \texttt{predict\_piml\_with\_shap()} para evaluar configuraciones candidatas dentro de dicho espacio.
+    \item \textbf{Síntesis Trazable:} Genera un objeto estructurado con el perfil de parámetros recomendado, las propiedades esperadas con su incertidumbre empírica, los factores SHAP dominantes y las advertencias DfAM vinculadas al grafo.
+\end{enumerate}
+La arquitectura se desacopla del proveedor de inferencia mediante un adaptador compatible con endpoints tipo OpenAI, permitiendo operar con niveles gratuitos en la nube (p. ej., Google Gemini API o Groq) así como con modelos locales \textit{open-weights} mediante Ollama.
+
+\section{Protocolo de Validación Experimental y Benchmark (\texttt{FFF-Bench})}
+
+Al desarrollarse sin acceso a hardware físico de impresión, la validez científica del proyecto descansa sobre conjuntos de datos experimentales y numéricos públicos de alta calidad, resumidos en la Tabla~\ref{tab:datasets}. Todos los esquemas tabulares se normalizan siguiendo la convención abierta \textit{Open3DPP}.
+
+\begin{table}[htbp]
+\centering
+\caption{Conjuntos de datos públicos seleccionados para entrenamiento PIML, validación térmica y \texttt{FFF-Bench}.}
+\label{tab:datasets}
+\small
+\begin{tabular}{@{}p{3.4cm}p{2.3cm}p{4.3cm}p{4.5cm}@{}}
+\toprule
+\textbf{Dataset / Fuente} & \textbf{Tamaño / Tipo} & \textbf{Variables de Entrada} & \textbf{Salidas y Rol en el Proyecto} \\
+\midrule
+Aktepe \& Ergün (2026) \cite{aktepe2026} (Mendeley Data) & 500 corridas experimentales, 10 polímeros & Tipo de cámara, 10 materiales (PLA, PLA-CF, PETG, ABS, TPU, PP, etc.), $h$, $\rho_{\text{inf}}$, 15 patrones, $v$. & Rugosidad $R_a$, dureza Shore, carga máx., UTS y módulo elástico. Base principal de ablación PIML y \texttt{FFF-Bench}. \\
+\addlinespace
+Desouky et al. (2024) \cite{desouky2024} (Mendeley Data) & Diseño factorial $4^4$, PETG & Orientación de impresión, ángulo de \textit{raster} $\alpha$, patrón y densidad de relleno. & Módulo, UTS, límite elástico y elongación a fractura. Validación específica de anisotropía ($\mathbf{u}_\alpha$). \\
+\addlinespace
+Avro et al. (2026) \cite{avro2026} (Zenodo) & 64 casos FEA ($\sim$39,984 registros) & Altura de capa $h$, velocidad $v$, temperatura de boquilla $T_n$. & Historial térmico por capa en 9 sondas espaciales. Validación física del índice térmico $\Pi_T$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Estudio de Ablación: ML Caja Negra vs. PIML}
+
+Para demostrar cuantitativamente la hipótesis de que la inyección de variables físicas mejora el desempeño predictivo en regímenes de datos pequeños, se plantea un estudio de ablación bajo dos esquemas de partición:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \textbf{Validación Cruzada Estratificada ($k=5$):} Evaluando precisión global sobre combinaciones vistas de materiales.
+    \item \textbf{Leave-One-Material-Out (LOMO) / Leave-One-Pattern-Out:} Evaluando capacidad de extrapolación hacia un polímero o patrón geométrico no visto durante el entrenamiento, escenario crítico señalado en \cite{wang2020,chen2024}.
+\end{itemize}
+Se compararán arquitecturas idénticas entrenadas únicamente con $\mathbf{x}_{\text{raw}}$ frente a las entrenadas con $[\mathbf{x}_{\text{raw}}, \mathbf{\Phi}_{\text{phys}}]$ mediante Error Absoluto Medio (MAE), Raíz del Error Cuadrático Medio (RMSE) y coeficiente de determinación ($R^2$).
+
+\subsection{Diseño del Benchmark Abierto \texttt{FFF-Bench}}
+
+Atendiendo la necesidad de estandarización planteada por Badini et al. \cite{badini2023} y Chen et al. \cite{chen2024}, \texttt{FFF-Bench} consiste en un conjunto automatizado de 80 a 100 casos de prueba estratificados (selección de parámetros para un objetivo mecánico, diagnóstico de defectos térmicos/geométricos y análisis de manufacturabilidad sobre STL sintéticos y reales). Se evaluarán sistemáticamente tres configuraciones de línea base bajo los mismos modelos de lenguaje:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+    \item \textbf{LLM Zero-Shot:} Respuesta directa sin herramientas ni contexto recuperado.
+    \item \textbf{LLM + RAG Textual:} Recuperación vectorial estándar sobre fragmentos de literatura FFF.
+    \item \textbf{OpenFFF-GraphRAG (Propuesto):} Orquestación completa con Analizador STL, Grafo DfAM y Predictor PIML+SHAP.
+\end{enumerate}
+
+El desempeño de cada configuración se cuantificará mediante tres métricas objetivas:
+\begin{itemize}[leftmargin=*,itemsep=3pt]
+    \item \textbf{Error Numérico de Propiedad ($\text{MAPE}_{\text{prop}}$):} Desviación porcentual absoluta media entre la propiedad mecánica/superficial estimada o resultante del perfil sugerido y la medición experimental real en los conjuntos de prueba.
+    \item \textbf{Tasa de Violación Física y DfAM ($\text{VDR}$):} Porcentaje de recomendaciones generadas que infringen restricciones duras del grafo $\mathcal{G}$ (p. ej., sugerir temperaturas fuera de la ventana térmica del polímero, omitir soporte cuando $A_{\text{ovh}} > 0$ bajo ángulos críticos o proponer velocidades incompatibles con el flujo máximo):
+    \begin{equation}
+    \text{VDR} = \frac{1}{N_{\text{casos}}} \sum_{k=1}^{N_{\text{casos}}} \mathbb{I}\left( \text{Violación}_{\mathcal{G}}(\text{Respuesta}_k) \right) \times 100\%
+    \end{equation}
+    \item \textbf{Exactitud de Orientación y Consistencia de Esquema:} Proporción de casos en los que el sistema selecciona la orientación óptima $\mathbf{b}^*$ y produce una salida JSON válida sin errores de tipo o unidades.
+\end{itemize}
+
+\section{Arquitectura del Repositorio y Reproducibilidad}
+
+Con el fin de facilitar la auditabilidad académica, la extensibilidad hacia futuros colaboradores y la reproducibilidad con costo nulo de infraestructura, el repositorio se organiza de forma modular bajo Licencia MIT:
+
+\begin{lstlisting}
+OpenFFF-GraphRAG/
+|-- LICENSE                  # Licencia MIT
+|-- pyproject.toml           # Dependencias reproducibles (uv / poetry)
+|-- data/
+|   |-- schemas/             # Esquemas Pydantic alineados a Open3DPP
+|   |-- knowledge_graph/     # Definicion JSON/YAML de nodos y reglas DfAM
+|   +-- benchmarks/          # Casos estandarizados de FFF-Bench
+|-- src/openfff/
+|   |-- geometry/            # Analizador STL con trimesh (voladizos, pared)
+|   |-- kg/                  # Constructor y motor de consultas NetworkX
+|   |-- piml/                # Features fisicas, entrenamiento y SHAP
+|   |-- agent/               # Orquestador LLM + adaptadores (Gemini/Groq/Ollama)
+|   +-- ui/                  # Aplicacion interactiva en Streamlit
+|-- experiments/             # Scripts reproducibles de ablacion y FFF-Bench
+|-- tests/                   # Pruebas unitarias (pytest) para fisica, STL y KG
++-- docs/                    # Working paper (LaTeX) y diagramas
+\end{lstlisting}
+
+Todas las semillas aleatorias, divisiones de validación y versiones de paquetes quedarán fijadas en los archivos de configuración, permitiendo que cualquier investigador replique las curvas de ablación y la tabla comparativa de \texttt{FFF-Bench} ejecutando un único comando sobre datos públicos descargables mediante script.
+
+\section{Limitaciones Actuales y Trabajo Futuro}
+
+Como especificación inicial basada en datos secundarios y simulación, \texttt{OpenFFF-GraphRAG} reconoce las siguientes fronteras de alcance que orientarán sus futuras iteraciones:
+
+\begin{enumerate}[leftmargin=*,itemsep=4pt]
+    \item \textbf{Variabilidad máquina-a-máquina y factores ambientales:} Tal como advierten Wang et al. \cite{wang2020} y Liu et al. \cite{liu2018}, variaciones en calibración mecánica, humedad del filamento o lote de fabricación introducen incertidumbre no capturada completamente en datasets tabulares estáticos. Como trabajo futuro se contempla incorporar intervalos de predicción conformales (\textit{Conformal Prediction}) y calibración ligera por máquina mediante \textit{Transfer Learning} \cite{chen2024}.
+    \item \textbf{Ausencia de lazo cerrado en tiempo real:} El MVP opera en fase de pre-procesamiento (antes de laminar). La arquitectura prevé extenderse en una segunda fase hacia el monitoreo en proceso (acoplando visión computacional con YOLO o aprendizaje autosupervisado \cite{chen2024}) y hacia la generación directa de trayectorias G-code continuas alineadas con tensiones principales \cite{liu2018}.
+    \item \textbf{Puente hacia Control por Aprendizaje por Refuerzo (RL):} El modelo físico-térmico y el grafo DfAM aquí definidos sientan las bases para construir un entorno compatible con \texttt{Gymnasium} que permita entrenar políticas de control adaptativo capa por capa mediante RL profundo, siguiendo la línea de gemelos digitales descrita en \cite{chen2024}.
+\end{enumerate}
+
+\begin{thebibliography}{99}
+
+\bibitem{liu2018}
+J.~Liu, A.~T. Gaynor, S.~Chen, Z.~Kang, K.~Suresh, A.~Takezawa, L.~Li, J.~Kato, J.~Tang, C.~C.~L. Wang, L.~Cheng, X.~Liang, y A.~C. To, ``Current and future trends in topology optimization for additive manufacturing,'' \textit{Structural and Multidisciplinary Optimization}, 2018. DOI: \url{https://doi.org/10.1007/s00158-018-1994-3}.
+
+\bibitem{wang2020}
+C.~Wang, X.~P. Tan, S.~B. Tor, y C.~S. Lim, ``Machine learning in additive manufacturing: State-of-the-art and perspectives,'' \textit{Additive Manufacturing}, vol.~36, 101538, 2020. DOI: \url{https://doi.org/10.1016/j.addma.2020.101538}.
+
+\bibitem{chen2024}
+K.~Chen, P.~Zhang, H.~Yan, G.~Chen, T.~Sun, Q.~Lu, Y.~Chen, y H.~Shi, ``A review of machine learning in additive manufacturing: design and process,'' \textit{The International Journal of Advanced Manufacturing Technology}, 2024. DOI: \url{https://doi.org/10.1007/s00170-024-14543-2}.
+
+\bibitem{ko2021}
+H.~Ko, P.~Witherell, Y.~Lu, S.~Kim, y D.~W. Rosen, ``Machine learning and knowledge graph based design rule construction for additive manufacturing,'' \textit{Additive Manufacturing}, vol.~37, 101620, 2021. DOI: \url{https://doi.org/10.1016/j.addma.2020.101620}.
+
+\bibitem{haruna2024}
+A.~Haruna, M.~Yang, P.~Jiang, y H.~Ren, ``Collaborative task of entity and relation recognition for developing a knowledge graph to support knowledge reasoning for design for additive manufacturing,'' \textit{Advanced Engineering Informatics}, vol.~60, 102364, 2024. DOI: \url{https://doi.org/10.1016/j.aei.2024.102364}.
+
+\bibitem{wang2022piml}
+H.~J. Wang, B.~Li, y F.~Z. Xuan, ``A dimensionally augmented and physics-informed machine learning for quality prediction of additively manufactured high-entropy alloy,'' \textit{Journal of Materials Processing Technology}, vol.~307, 117637, 2022. DOI: \url{https://doi.org/10.1016/j.jmatprotec.2022.117637}.
+
+\bibitem{ackermann2023}
+M.~Ackermann y C.~Haase, ``Machine learning-based identification of interpretable process-structure linkages in metal additive manufacturing,'' \textit{Additive Manufacturing}, vol.~71, 103585, 2023. DOI: \url{https://doi.org/10.1016/j.addma.2023.103585}.
+
+\bibitem{badini2023}
+S.~Badini, S.~Regondi, E.~Frontoni, y R.~Pugliese, ``Assessing the capabilities of ChatGPT to improve additive manufacturing troubleshooting,'' \textit{Advances in Industrial and Engineering Polymer Research}, vol.~6, no.~3, pp.~278--287, 2023. DOI: \url{https://doi.org/10.1016/j.aiepr.2023.03.003}.
+
+\bibitem{aktepe2026}
+E.~Aktepe y U.~Ergün, ``HMQ-ES-Stack-GBR: A Hybrid Ensemble Learning Model for Mechanical and Physical Quality Prediction in FDM 3D Printing (y Dataset en Mendeley Data),'' \textit{Micromachines}, vol.~17, no.~7, 859, 2026. DOI: \url{https://doi.org/10.3390/mi17070859}.
+
+\bibitem{desouky2024}
+O.~Desouky, Y.~AlHamidi, y S.~Abdulla, ``Experimental Investigation of FDM printing properties using desktop printer,'' \textit{Mendeley Data}, V1, 2024. DOI: \url{https://doi.org/10.17632/zvt28hz3kf.1}.
+
+\bibitem{avro2026}
+S.~S. Avro, M.~F. Rahman, y T.-L. Tseng, ``Layer-Wise Thermal and Mechanical Response Dataset for FDM Printing,'' \textit{Zenodo}, 2026. DOI: \url{https://doi.org/10.5281/zenodo.20401167}.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,50 @@
+# Python & Entornos
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+build/
+dist/
+.venv/
+venv/
+.uv-cache/
+
+# Secretos y configuración local
+.env
+*.key
+
+# Datos crudos/procesados pesados y artefactos de modelos
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+*.csv
+*.parquet
+*.pkl
+*.joblib
+*.pt
+*.pth
+*.onnx
+*.stl
+!data/benchmarks/*.stl
+
+# Notebooks y Logs
+.ipynb_checkpoints/
+mlruns/
+logs/
+*.log
+
+# Testing & Linters
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# LaTeX (temporales)
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.bbl
+docs/*.blg
