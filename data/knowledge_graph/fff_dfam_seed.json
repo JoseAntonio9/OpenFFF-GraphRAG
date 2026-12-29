@@ -1,0 +1,1035 @@
+{
+  "directed": true,
+  "multigraph": true,
+  "graph": {
+    "name": "OpenFFF-DfAM-KG",
+    "version": "0.1.0"
+  },
+  "nodes": [
+    {
+      "node_type": "Parameter",
+      "name": "layer_height_mm",
+      "unit": "mm",
+      "min_val": 0.08,
+      "max_val": 0.36,
+      "id": "PARAM_LAYER_HEIGHT"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "print_speed_mms",
+      "unit": "mm/s",
+      "min_val": 15.0,
+      "max_val": 250.0,
+      "id": "PARAM_PRINT_SPEED"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "nozzle_temp_c",
+      "unit": "C",
+      "min_val": 180.0,
+      "max_val": 300.0,
+      "id": "PARAM_NOZZLE_TEMP"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "bed_temp_c",
+      "unit": "C",
+      "min_val": 0.0,
+      "max_val": 120.0,
+      "id": "PARAM_BED_TEMP"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "chamber_type",
+      "unit": "categorical",
+      "values": [
+        "open",
+        "closed"
+      ],
+      "id": "PARAM_CHAMBER_TYPE"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "infill_density_pct",
+      "unit": "%",
+      "min_val": 0.0,
+      "max_val": 100.0,
+      "id": "PARAM_INFILL_DENSITY"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "raster_angle_deg",
+      "unit": "deg",
+      "min_val": -90.0,
+      "max_val": 90.0,
+      "id": "PARAM_RASTER_ANGLE"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "supports_enabled",
+      "unit": "bool",
+      "id": "PARAM_SUPPORTS_ENABLED"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "nozzle_diameter_mm",
+      "unit": "mm",
+      "min_val": 0.2,
+      "max_val": 1.0,
+      "id": "PARAM_NOZZLE_DIAMETER"
+    },
+    {
+      "node_type": "Parameter",
+      "name": "build_orientation",
+      "unit": "categorical",
+      "values": [
+        "+X",
+        "-X",
+        "+Y",
+        "-Y",
+        "+Z",
+        "-Z"
+      ],
+      "id": "PARAM_BUILD_ORIENTATION"
+    },
+    {
+      "node_type": "Property",
+      "name": "UTS",
+      "unit": "MPa",
+      "goal": "max",
+      "id": "PROP_UTS"
+    },
+    {
+      "node_type": "Property",
+      "name": "Elastic_Modulus",
+      "unit": "MPa",
+      "goal": "max",
+      "id": "PROP_MODULUS"
+    },
+    {
+      "node_type": "Property",
+      "name": "Roughness_Ra",
+      "unit": "um",
+      "goal": "min",
+      "id": "PROP_ROUGHNESS"
+    },
+    {
+      "node_type": "Property",
+      "name": "Shore_Hardness",
+      "unit": "Shore",
+      "goal": "max",
+      "id": "PROP_SHORE"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Warping",
+      "mechanism": "Residual thermal shrinkage stress above ambient cooling gradient.",
+      "id": "DEF_WARPING"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Delamination",
+      "mechanism": "Insufficient interlayer polymer diffusion due to rapid cooling.",
+      "id": "DEF_DELAMINATION"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Underextrusion",
+      "mechanism": "Volumetric flow demand exceeds hotend melt capacity.",
+      "id": "DEF_UNDEREXTRUSION"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Anisotropy_Z",
+      "mechanism": "Weak interlayer bond strength relative to continuous raster filaments.",
+      "id": "DEF_ANISOTROPY_Z"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Overhang_Droop",
+      "mechanism": "Insufficient substrate support on downward-facing slopes > 45 deg.",
+      "id": "DEF_OVERHANG_DROOP"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Stringing",
+      "mechanism": "Low melt viscosity or elastic oozing during travel moves.",
+      "id": "DEF_STRINGING"
+    },
+    {
+      "node_type": "Defect",
+      "name": "Bed_Detachment",
+      "mechanism": "Low interfacial adhesion between first layer and build plate.",
+      "id": "DEF_BED_DETACHMENT"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Nozzle_Temp_Window",
+      "category": "thermal",
+      "severity": "error",
+      "condition": "T_nozzle_min <= T_nozzle <= T_nozzle_max",
+      "source": "OpenFFF polymer thermal priors & material datasheets",
+      "id": "RULE_NOZZLE_TEMP_WINDOW"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Bed_Temp_Window",
+      "category": "thermal",
+      "severity": "error",
+      "condition": "T_bed_min <= T_bed <= T_bed_max",
+      "source": "OpenFFF polymer thermal priors & material datasheets",
+      "id": "RULE_BED_TEMP_WINDOW"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Closed_Chamber_Required",
+      "category": "chamber",
+      "severity": "error",
+      "condition": "chamber_type == 'closed' when material.requires_closed_chamber",
+      "source": "Wang et al. (2020) thermal distortion controls; Aktepe & Ergun (2026)",
+      "id": "RULE_CLOSED_CHAMBER"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Overhang_45deg",
+      "category": "overhang",
+      "severity": "error",
+      "condition": "supports_enabled == True when overhang_area_mm2 > 0 (angle > 45 deg)",
+      "source": "Liu et al. (2018)",
+      "id": "RULE_OVERHANG_45DEG"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Min_Wall_2xNozzle",
+      "category": "min_wall",
+      "severity": "error",
+      "condition": "t_wall >= 2 * d_n",
+      "source": "Liu et al. (2018)",
+      "id": "RULE_MIN_WALL_2X_NOZZLE"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Bead_Width_Discretization",
+      "category": "discretization",
+      "severity": "warning",
+      "condition": "r_bead = |t_wall / d_n - round(t_wall / d_n)| <= threshold",
+      "source": "Liu et al. (2018)",
+      "id": "RULE_BEAD_DISCRETIZATION"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Max_Volumetric_Flow_Q",
+      "category": "volumetric_flow",
+      "severity": "error",
+      "condition": "Q = v * w * h <= min(material_max_flow_mm3s, printer_max_flow_mm3s)",
+      "source": "OpenFFF PIML physical formulation (Section 3.3)",
+      "id": "RULE_VOLUMETRIC_FLOW_MAX"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Hygroscopic_Filament_Drying",
+      "category": "material_handling",
+      "severity": "warning",
+      "condition": "Dry filament prior to printing when material.hygroscopic is True",
+      "source": "FFF polymer moisture sensitivity guidelines (PETG/RPET/ABS/TPU)",
+      "id": "RULE_HYGROSCOPIC_DRYING"
+    },
+    {
+      "node_type": "DfAMRule",
+      "name": "Hardened_Nozzle_Recommended",
+      "category": "tooling",
+      "severity": "warning",
+      "condition": "Use hardened steel nozzle when material.requires_hardened_nozzle is True",
+      "source": "Abrasive composite filament guidelines (PLA-CF)",
+      "id": "RULE_HARDENED_NOZZLE"
+    },
+    {
+      "node_type": "Material",
+      "name": "PLA",
+      "tg_c": 60.0,
+      "t_ref_c": 205.0,
+      "tm_c": 175.0,
+      "nozzle_temp_min_c": 190.0,
+      "nozzle_temp_max_c": 220.0,
+      "bed_temp_min_c": 45.0,
+      "bed_temp_max_c": 65.0,
+      "density_g_cm3": 1.24,
+      "requires_closed_chamber": false,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 15.0,
+      "id": "MAT_PLA"
+    },
+    {
+      "node_type": "Material",
+      "name": "PLA+",
+      "tg_c": 62.0,
+      "t_ref_c": 210.0,
+      "tm_c": 178.0,
+      "nozzle_temp_min_c": 195.0,
+      "nozzle_temp_max_c": 230.0,
+      "bed_temp_min_c": 50.0,
+      "bed_temp_max_c": 70.0,
+      "density_g_cm3": 1.25,
+      "requires_closed_chamber": false,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 15.0,
+      "id": "MAT_PLA+"
+    },
+    {
+      "node_type": "Material",
+      "name": "PLA-CF",
+      "tg_c": 62.0,
+      "t_ref_c": 215.0,
+      "tm_c": 178.0,
+      "nozzle_temp_min_c": 200.0,
+      "nozzle_temp_max_c": 235.0,
+      "bed_temp_min_c": 50.0,
+      "bed_temp_max_c": 70.0,
+      "density_g_cm3": 1.29,
+      "requires_closed_chamber": false,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": true,
+      "material_max_flow_mm3s": 12.0,
+      "id": "MAT_PLA-CF"
+    },
+    {
+      "node_type": "Material",
+      "name": "PLA-PHOSPHOR",
+      "tg_c": 60.0,
+      "t_ref_c": 205.0,
+      "tm_c": 175.0,
+      "nozzle_temp_min_c": 190.0,
+      "nozzle_temp_max_c": 225.0,
+      "bed_temp_min_c": 45.0,
+      "bed_temp_max_c": 65.0,
+      "density_g_cm3": 1.27,
+      "requires_closed_chamber": false,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 12.0,
+      "id": "MAT_PLA-PHOSPHOR"
+    },
+    {
+      "node_type": "Material",
+      "name": "PLA-TRANSPARENT",
+      "tg_c": 60.0,
+      "t_ref_c": 205.0,
+      "tm_c": 175.0,
+      "nozzle_temp_min_c": 190.0,
+      "nozzle_temp_max_c": 225.0,
+      "bed_temp_min_c": 45.0,
+      "bed_temp_max_c": 65.0,
+      "density_g_cm3": 1.24,
+      "requires_closed_chamber": false,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 12.0,
+      "id": "MAT_PLA-TRANSPARENT"
+    },
+    {
+      "node_type": "Material",
+      "name": "PETG",
+      "tg_c": 80.0,
+      "t_ref_c": 240.0,
+      "tm_c": 230.0,
+      "nozzle_temp_min_c": 220.0,
+      "nozzle_temp_max_c": 260.0,
+      "bed_temp_min_c": 70.0,
+      "bed_temp_max_c": 90.0,
+      "density_g_cm3": 1.27,
+      "requires_closed_chamber": false,
+      "hygroscopic": true,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 12.0,
+      "id": "MAT_PETG"
+    },
+    {
+      "node_type": "Material",
+      "name": "RPET",
+      "tg_c": 78.0,
+      "t_ref_c": 245.0,
+      "tm_c": 235.0,
+      "nozzle_temp_min_c": 225.0,
+      "nozzle_temp_max_c": 265.0,
+      "bed_temp_min_c": 70.0,
+      "bed_temp_max_c": 95.0,
+      "density_g_cm3": 1.28,
+      "requires_closed_chamber": false,
+      "hygroscopic": true,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 12.0,
+      "id": "MAT_RPET"
+    },
+    {
+      "node_type": "Material",
+      "name": "ABS",
+      "tg_c": 105.0,
+      "t_ref_c": 245.0,
+      "tm_c": 230.0,
+      "nozzle_temp_min_c": 230.0,
+      "nozzle_temp_max_c": 270.0,
+      "bed_temp_min_c": 95.0,
+      "bed_temp_max_c": 115.0,
+      "density_g_cm3": 1.04,
+      "requires_closed_chamber": true,
+      "hygroscopic": true,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 14.0,
+      "id": "MAT_ABS"
+    },
+    {
+      "node_type": "Material",
+      "name": "PP",
+      "tg_c": 0.0,
+      "t_ref_c": 230.0,
+      "tm_c": 165.0,
+      "nozzle_temp_min_c": 215.0,
+      "nozzle_temp_max_c": 260.0,
+      "bed_temp_min_c": 80.0,
+      "bed_temp_max_c": 110.0,
+      "density_g_cm3": 0.9,
+      "requires_closed_chamber": true,
+      "hygroscopic": false,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 10.0,
+      "id": "MAT_PP"
+    },
+    {
+      "node_type": "Material",
+      "name": "TPU",
+      "tg_c": -35.0,
+      "t_ref_c": 225.0,
+      "tm_c": 205.0,
+      "nozzle_temp_min_c": 210.0,
+      "nozzle_temp_max_c": 240.0,
+      "bed_temp_min_c": 30.0,
+      "bed_temp_max_c": 60.0,
+      "density_g_cm3": 1.21,
+      "requires_closed_chamber": false,
+      "hygroscopic": true,
+      "requires_hardened_nozzle": false,
+      "material_max_flow_mm3s": 4.5,
+      "id": "MAT_TPU"
+    }
+  ],
+  "links": [
+    {
+      "relation": "INFLUENCES",
+      "direction": "positive",
+      "note": "Thicker layers raise Ra.",
+      "source": "PARAM_LAYER_HEIGHT",
+      "target": "PROP_ROUGHNESS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "negative",
+      "note": "Coarser layers reduce interlayer area.",
+      "source": "PARAM_LAYER_HEIGHT",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "negative",
+      "note": "Excess speed lowers thermal residence time.",
+      "source": "PARAM_PRINT_SPEED",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "positive",
+      "note": "Higher melt temp aids diffusion within window.",
+      "source": "PARAM_NOZZLE_TEMP",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "positive",
+      "note": "Higher infill increases load-bearing section.",
+      "source": "PARAM_INFILL_DENSITY",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "positive",
+      "note": "Higher infill increases stiffness.",
+      "source": "PARAM_INFILL_DENSITY",
+      "target": "PROP_MODULUS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "nonmonotonic",
+      "note": "Follows cos^2(alpha) orthotropic projection.",
+      "source": "PARAM_RASTER_ANGLE",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "INFLUENCES",
+      "direction": "strong",
+      "note": "Load perpendicular to Z maximizes strength.",
+      "source": "PARAM_BUILD_ORIENTATION",
+      "target": "PROP_UTS",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_WARPING",
+      "target": "PARAM_CHAMBER_TYPE",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_WARPING",
+      "target": "PARAM_BED_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_DELAMINATION",
+      "target": "PARAM_CHAMBER_TYPE",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_DELAMINATION",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_DELAMINATION",
+      "target": "PARAM_LAYER_HEIGHT",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_UNDEREXTRUSION",
+      "target": "PARAM_PRINT_SPEED",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_UNDEREXTRUSION",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_ANISOTROPY_Z",
+      "target": "PARAM_BUILD_ORIENTATION",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_ANISOTROPY_Z",
+      "target": "PARAM_RASTER_ANGLE",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_OVERHANG_DROOP",
+      "target": "PARAM_BUILD_ORIENTATION",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_OVERHANG_DROOP",
+      "target": "PARAM_SUPPORTS_ENABLED",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_STRINGING",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "DEF_BED_DETACHMENT",
+      "target": "PARAM_BED_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_NOZZLE_TEMP_WINDOW",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_BED_TEMP_WINDOW",
+      "target": "PARAM_BED_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_CLOSED_CHAMBER",
+      "target": "PARAM_CHAMBER_TYPE",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_CLOSED_CHAMBER",
+      "target": "PARAM_BED_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_OVERHANG_45DEG",
+      "target": "PARAM_BUILD_ORIENTATION",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_OVERHANG_45DEG",
+      "target": "PARAM_SUPPORTS_ENABLED",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_MIN_WALL_2X_NOZZLE",
+      "target": "PARAM_NOZZLE_DIAMETER",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_BEAD_DISCRETIZATION",
+      "target": "PARAM_NOZZLE_DIAMETER",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_VOLUMETRIC_FLOW_MAX",
+      "target": "PARAM_PRINT_SPEED",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_VOLUMETRIC_FLOW_MAX",
+      "target": "PARAM_LAYER_HEIGHT",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_VOLUMETRIC_FLOW_MAX",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_HYGROSCOPIC_DRYING",
+      "target": "PARAM_NOZZLE_TEMP",
+      "key": 0
+    },
+    {
+      "relation": "MITIGATED_BY",
+      "source": "RULE_HARDENED_NOZZLE",
+      "target": "PARAM_NOZZLE_DIAMETER",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA+",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA+",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA+",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA+",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA+",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA+",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-CF",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-CF",
+      "target": "DEF_DELAMINATION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-CF",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-CF",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-CF",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-CF",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-CF",
+      "target": "RULE_HARDENED_NOZZLE",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-PHOSPHOR",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-PHOSPHOR",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-PHOSPHOR",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-PHOSPHOR",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-PHOSPHOR",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "DEF_DELAMINATION",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PLA-TRANSPARENT",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PETG",
+      "target": "DEF_STRINGING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PETG",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PETG",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PETG",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PETG",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PETG",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PETG",
+      "target": "RULE_HYGROSCOPIC_DRYING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_RPET",
+      "target": "DEF_STRINGING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_RPET",
+      "target": "DEF_WARPING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_RPET",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_RPET",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_RPET",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_RPET",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_RPET",
+      "target": "RULE_HYGROSCOPIC_DRYING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_ABS",
+      "target": "DEF_WARPING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_ABS",
+      "target": "DEF_DELAMINATION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_ABS",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_ABS",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_ABS",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_ABS",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_ABS",
+      "target": "RULE_CLOSED_CHAMBER",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_ABS",
+      "target": "RULE_HYGROSCOPIC_DRYING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PP",
+      "target": "DEF_WARPING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PP",
+      "target": "DEF_BED_DETACHMENT",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_PP",
+      "target": "DEF_ANISOTROPY_Z",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PP",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PP",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PP",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_PP",
+      "target": "RULE_CLOSED_CHAMBER",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_TPU",
+      "target": "DEF_STRINGING",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_TPU",
+      "target": "DEF_UNDEREXTRUSION",
+      "key": 0
+    },
+    {
+      "relation": "SUSCEPTIBLE_TO",
+      "source": "MAT_TPU",
+      "target": "DEF_OVERHANG_DROOP",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_TPU",
+      "target": "RULE_NOZZLE_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_TPU",
+      "target": "RULE_BED_TEMP_WINDOW",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_TPU",
+      "target": "RULE_VOLUMETRIC_FLOW_MAX",
+      "key": 0
+    },
+    {
+      "relation": "REQUIRES",
+      "source": "MAT_TPU",
+      "target": "RULE_HYGROSCOPIC_DRYING",
+      "key": 0
+    }
+  ]
+}
