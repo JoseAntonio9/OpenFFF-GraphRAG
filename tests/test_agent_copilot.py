@@ -47,23 +47,20 @@ def _make_piml_bundle() -> dict:
     return fit_and_save_surrogate(df, target="uts_mpa", model_kind="xgboost")
 
 
-def _make_inverted_t_mesh() -> trimesh.Trimesh:
-    stem = trimesh.creation.box(extents=[4.0, 4.0, 6.0])
-    stem.apply_translation([0.0, 0.0, 3.0])
-    cap = trimesh.creation.box(extents=[16.0, 8.0, 2.0])
-    cap.apply_translation([0.0, 0.0, 7.0])
-    return trimesh.util.concatenate([stem, cap])
+def _make_cone_mesh() -> trimesh.Trimesh:
+    """Watertight cone: +Z (base down) has 0 overhang; -Z (apex down) has severe overhang."""
+    return trimesh.creation.cone(radius=12.0, height=6.0, sections=32)
 
 
 def test_graphrag_self_repairs_violations_and_attaches_shap():
     kg = build_dfam_graph()
     bundle = _make_piml_bundle()
-    mesh = _make_inverted_t_mesh()
+    mesh = _make_cone_mesh()
 
-    # First proposal has 3 errors: open chamber for ABS, excessive flow, and +Z w/o supports
+    # First proposal has 3 errors: open chamber for ABS, excessive flow, and -Z w/o supports
     bad_proposal = {
         "material": "ABS",
-        "build_orientation": "+Z",
+        "build_orientation": "-Z",
         "supports_enabled": False,
         "chamber_type": "open",
         "layer_height_mm": 0.3,
@@ -77,10 +74,10 @@ def test_graphrag_self_repairs_violations_and_attaches_shap():
         "raster_angle_deg": 0.0,
         "rationale": "Initial fast guess.",
     }
-    # Second proposal fixes orientation (-Z has 0 overhang), closed chamber, and speed
+    # Second proposal fixes orientation (+Z has 0 overhang), closed chamber, and speed
     repaired_proposal = {
         "material": "ABS",
-        "build_orientation": "-Z",
+        "build_orientation": "+Z",
         "supports_enabled": False,
         "chamber_type": "closed",
         "layer_height_mm": 0.2,
@@ -92,7 +89,7 @@ def test_graphrag_self_repairs_violations_and_attaches_shap():
         "infill_density_pct": 80.0,
         "infill_pattern": "gyroid",
         "raster_angle_deg": 0.0,
-        "rationale": "Repaired using KG constraints and optimal -Z orientation.",
+        "rationale": "Repaired using KG constraints and optimal +Z orientation.",
     }
 
     mock_llm = MockLLMClient([bad_proposal, repaired_proposal])
@@ -117,10 +114,10 @@ def test_graphrag_self_repairs_violations_and_attaches_shap():
 
 def test_zero_shot_and_text_rag_detect_violations_for_bench():
     kg = build_dfam_graph()
-    mesh = _make_inverted_t_mesh()
+    mesh = _make_cone_mesh()
     flawed = {
         "material": "ABS",
-        "build_orientation": "+Z",
+        "build_orientation": "-Z",
         "supports_enabled": False,
         "chamber_type": "open",
         "layer_height_mm": 0.2,
